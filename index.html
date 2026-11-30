@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FFFFFF">
+<meta name="format-detection" content="telephone=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="티토">
+<meta name="description" content="티토: 대전 연구자를 위한 학술 네트워킹 밋업. 모바일 웹 프로토타입">
+<title>티토 · 모바일 웹 프로토타입</title>
+<link rel="preload" href="assets/fonts/PretendardVariable.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Cpath d='M24 12 C 33 19, 44 26, 54 28.5 C 60 30, 68 30, 74 28.5 C 84 26, 95 19, 104 12 C 112 27, 117 44, 117 64 C 117 96, 93 119, 64 119 C 35 119, 11 96, 11 64 C 11 44, 16 27, 24 12 Z' fill='%236D4EFF'/%3E%3Ccircle cx='45' cy='64' r='19.5' fill='%23fff'/%3E%3Ccircle cx='83' cy='64' r='19.5' fill='%23fff'/%3E%3Ccircle cx='45' cy='64' r='10.5' fill='%231F1640'/%3E%3Ccircle cx='83' cy='64' r='10.5' fill='%231F1640'/%3E%3Cpath d='M58.5 78 L69.5 78 L64 87 Z' fill='%23FFC23D'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body>
+<div class="stage">
+  <aside class="panel" aria-label="시연 안내">
+    <div class="p-logo" id="p-logo"></div>
+    <h1>다른 연구실,<br>같은 테이블</h1>
+    <p class="p-sub">대전의 검증된 연구자들이 테마별 소그룹으로 만나는 학술 네트워킹 밋업이에요. 오른쪽 화면을 직접 눌러 보세요.</p>
+    <p class="p-label">시연 시나리오</p>
+    <div class="p-list" id="p-scenarios"></div>
+    <p class="p-label">화면 바로 가기</p>
+    <select class="p-select" id="p-jump" aria-label="화면 바로 가기"></select>
+    <p class="p-now" id="p-now"></p>
+    <p class="p-foot">휴대폰에서 열면 전체 화면으로 보여요.<br>사람, 밋업, 후기, 숫자는 모두 예시예요.</p>
+  </aside>
+  <div class="device-wrap" id="device-wrap">
+    <div class="device" id="device">
+      <div id="app"></div>
+    </div>
+  </div>
+</div>
+<script src="assets/js/art.js"></script>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/app.js"></script>
+<script>
+/* 넓은 화면에서만 보이는 시연 안내와 기기 틀 크기 맞춤 */
+(function () {
+  const T = window.TITO, A = window.TITO_APP, ART = window.ART;
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  document.getElementById('p-logo').innerHTML = ART.logo();
+
+  const list = document.getElementById('p-scenarios');
+  list.innerHTML = T.scenarios.map((s) => `<button class="p-item" data-go="${s.to}"><span class="n">${s.n}</span><span><b>${esc(s.title)}</b><em>${esc(s.sub)}</em></span></button>`).join('');
+  list.addEventListener('click', (e) => { const b = e.target.closest('[data-go]'); if (b) A.go(b.dataset.go, { reset: true }); });
+
+  const GROUPS = [['A', '홈과 밋업 탐색'], ['B', '가입과 로그인'], ['C', '연구자 인증'], ['D', '프로필'], ['E', '밋업 신청과 대기'], ['F', '내 밋업'], ['G', '후기'], ['H', '알림과 마이'], ['I', '관리자'], ['M', '알림 메일']];
+  const sel = document.getElementById('p-jump');
+  const screens = A.routes.map((id) => A.specs[id]).filter((s) => !s.sheet && s.id !== 'DEMO');
+  sel.innerHTML = '<option value="DEMO">시연 시나리오 목록</option>' + GROUPS.map(([g, label]) => `<optgroup label="${g}. ${label}">${screens.filter((s) => s.id[0] === g).map((s) => `<option value="${s.id}">${s.id}  ${esc(s.name)}</option>`).join('')}</optgroup>`).join('');
+  sel.addEventListener('change', () => A.go(sel.value, { reset: true }));
+
+  const now = document.getElementById('p-now');
+  const onRoute = () => {
+    const c = A.current(); const s = A.specs[c.base]; const o = c.ov ? A.specs[c.ov] : null;
+    now.innerHTML = `지금 화면 <b>${esc(s.id === 'DEMO' ? '' : s.id + ' ')}${esc(s.name)}${o ? ' · ' + esc(o.name) : ''}</b>`;
+    if ([...sel.options].some((op) => op.value === c.base)) sel.value = c.base;
+    list.querySelectorAll('.p-item').forEach((b) => b.classList.toggle('on', b.dataset.go === c.base));
+  };
+  document.addEventListener('tito:route', () => setTimeout(onRoute, 0));
+  onRoute();
+
+  /* 노트북이나 프로젝터처럼 세로가 짧은 화면에서는 기기 틀을 줄여 한 화면에 다 보이게 */
+  const stage = document.querySelector('.stage'), panel = document.querySelector('.panel');
+  const fit = () => {
+    stage.style.zoom = ''; stage.style.minHeight = '';
+    if (innerWidth <= 600) return;
+    const h = Math.max(868, panel.offsetHeight);
+    const s = Math.min(1, (innerHeight - 40) / h, (innerWidth - 64) / (innerWidth > 960 ? 414 + 64 + 360 : 414));
+    if (s < 1) { stage.style.zoom = s; stage.style.minHeight = innerHeight / s + 'px'; }
+  };
+  addEventListener('resize', fit); fit();
+})();
+</script>
+</body>
+</html>
